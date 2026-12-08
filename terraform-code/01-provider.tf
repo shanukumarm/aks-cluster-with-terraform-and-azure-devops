@@ -3,22 +3,22 @@
 # 2. Required Terraform Providers
 # 3. Terraform Remote State Storage with Azure Storage Account 
 terraform {
-  required_version = ">= 1.6.2"
+  required_version = "~> 1.17.0"
 
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "~> 3.78.0"
+      version = "~> 5.16.0"
     }
 
     azuread = {
       source  = "hashicorp/azuread"
-      version = "2.45.0"
+      version = "~> 3.10.0"
     }
 
     random = {
       source  = "hashicorp/random"
-      version = "3.5.1"
+      version = "~> 3.9.1"
     }
   }
 
@@ -33,6 +33,7 @@ terraform {
 
 # Terraform Provider Block for AzureRM 
 provider "azurerm" {
+  # Supply ARM_SUBSCRIPTION_ID through the Azure DevOps service connection or local environment.
   features {}
 }
 

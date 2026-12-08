@@ -1,79 +1,85 @@
-# https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster
 resource "azurerm_kubernetes_cluster" "aks_cluster" {
   name                = "${azurerm_resource_group.aks_rg.name}-cluster"
   location            = azurerm_resource_group.aks_rg.location
   resource_group_name = azurerm_resource_group.aks_rg.name
   dns_prefix          = "${azurerm_resource_group.aks_rg.name}-cluster"
-
-  kubernetes_version  = data.azurerm_kubernetes_service_versions.current.latest_version
+  kubernetes_version  = var.kubernetes_version
   node_resource_group = "${azurerm_resource_group.aks_rg.name}-nrg"
 
   default_node_pool {
     name                        = "systempool"
     vm_size                     = "Standard_D2as_v4"
-    # vnet_subnet_id              = azurerm_subnet.aks-default.id # Remove it if you want to create new vnet and subnet
-    orchestrator_version        = data.azurerm_kubernetes_service_versions.current.latest_version
-    zones                       = [1, 2, 3]
-    enable_auto_scaling         = true
+    orchestrator_version        = var.kubernetes_version
+    zones                       = ["1", "2", "3"]
+    auto_scaling_enabled        = true
     temporary_name_for_rotation = "temppool"
     max_count                   = 3
-    min_count                   = 1
-    os_disk_size_gb             = 30                        # Minimum 30 GB and maximum 2048 GB
-    type                        = "VirtualMachineScaleSets" # AvailabilitySet or VirtualMachineScaleSets
+    min_count                   = 2
+    os_disk_size_gb             = 30
+    type                        = "VirtualMachineScaleSets"
+
     node_labels = {
       "nodepool-type" = "system-nodepool"
-      "environment"   = "dev"
+      "environment"   = var.environment
       "nodepools"     = "linux"
       "app"           = "system-apps"
     }
+
     tags = {
       "nodepool-type" = "system-nodepool"
-      "environment"   = "dev"
+      "environment"   = var.environment
       "nodepools"     = "linux"
       "app"           = "system-apps"
     }
   }
 
-  # Identity (System Assigned or User Assigned)
+  # Keep provisioning on the explicitly configured node pools; do not enable
+  # AKS Node Auto-Provisioning for this sample.
+  node_provisioning_profile {
+    mode = "Manual"
+  }
+
   identity {
     type = "SystemAssigned"
   }
 
-  # addon_profiles
-  azure_policy_enabled = true
+  azure_policy_enabled      = true
+  local_account_disabled    = true
+  oidc_issuer_enabled       = true
+  workload_identity_enabled = true
+
   oms_agent {
     log_analytics_workspace_id = azurerm_log_analytics_workspace.insights.id
   }
 
-  # RBAC and Azure AD Integration Block
   role_based_access_control_enabled = true
+
   azure_active_directory_role_based_access_control {
-    managed                = true
     admin_group_object_ids = [azuread_group.aks_administrators.object_id]
+    azure_rbac_enabled     = false
   }
 
-  # Windows Profile
-  windows_profile {
-    admin_username = var.windows_admin_username
-    admin_password = var.windows_admin_password # Minimum 14 characters
-  }
-
-  # Linux Profile
   linux_profile {
-    admin_username = "ubuntu"
+    admin_username = "azureuser"
+
     ssh_key {
-      key_data = file("${var.ssh_public_key}")
+      key_data = file(var.ssh_public_key)
     }
   }
 
-  # Network Profile
+  private_cluster_enabled             = true
+  private_cluster_public_fqdn_enabled = false
+  private_dns_zone_id                 = "System"
+
   network_profile {
-    network_plugin    = "azure"    # azure, kubenet and none
-    load_balancer_sku = "standard" # basic is not working
+    network_plugin      = "azure"
+    network_plugin_mode = "overlay"
+    network_data_plane  = "cilium"
+    network_policy      = "cilium"
+    load_balancer_sku   = "standard"
   }
 
-
   tags = {
-    Environment = "dev"
+    Environment = var.environment
   }
 }

@@ -1,0 +1,29 @@
+# Terraform local data, state, plans, and crash output
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.plan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Local and secret-specific variable files
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+!*.example.tfvars.json
+*.auto.tfvars
+*.auto.tfvars.json
+*.secret.tfvars
+*.secret.tfvars.json
+
+# Kubernetes client credentials and local kubeconfigs
+**/kubeconfig
+**/kubeconfig.*
+.kube/

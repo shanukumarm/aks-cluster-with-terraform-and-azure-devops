@@ -1,34 +1,45 @@
 variable "location" {
-  description = "Region where all resources will be created"
+  description = "Azure region where resources will be created"
   type        = string
   default     = "centralindia"
 }
 
 variable "resource_group_name" {
-  description = "Name of Resource Group"
+  description = "Base name for the environment resource group"
   type        = string
   default     = "terraform-aks"
 }
 
 variable "environment" {
-  description = "Environment to deploy"
+  description = "Environment name used for resource names and tags"
   type        = string
-  # default     = "dev"
+
+  validation {
+    condition     = contains(["dev", "qa"], var.environment)
+    error_message = "environment must be dev or qa."
+  }
+}
+
+variable "kubernetes_version" {
+  description = "Pinned AKS Kubernetes minor version; review support and regional availability before upgrading"
+  type        = string
+  default     = "1.37"
 }
 
 variable "ssh_public_key" {
-  description = "SSH public key for Linux k8s nodes"
-  # default     = "/.ssh/aks-prod-sshkeys-terraform/aksprodsshkey.pub"
+  description = "Path to the Linux node SSH public key file supplied by the deployment pipeline"
+  type        = string
 }
 
-variable "windows_admin_username" {
-  description = "Windows k8s nodes Username"
-  type        = string
-  default     = "azureuser"
-}
+variable "aks_administrator_member_object_ids" {
+  description = "Microsoft Entra user or group object IDs to add to the AKS administrator group"
+  type        = set(string)
 
-variable "windows_admin_password" {
-  description = "Windows k8s nodes Password for user login"
-  type        = string
-  default     = "P@ssw@rd123456"
+  validation {
+    condition = length(var.aks_administrator_member_object_ids) > 0 && alltrue([
+      for object_id in var.aks_administrator_member_object_ids :
+      can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", object_id))
+    ])
+    error_message = "Provide at least one valid Microsoft Entra object ID through a protected pipeline variable."
+  }
 }
